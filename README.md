@@ -2,7 +2,7 @@
 
 A native menu-bar gesture utility for macOS 13 or later. This is a **separate implementation**, independent of the existing Windows application.
 
-**Download:** [GestureLite Mac 0.1.0 Preview 2](https://github.com/Leon2323232323232323232323/GestureLite-Mac/releases/tag/v0.1.0-preview.2). Choose `GestureLite-Mac-0.1.0-universal-preview.zip` under Assets. It contains GestureLite.app for Apple Silicon and Intel. Both native Mac CI builds, 15 Rust tests per host, signature checks and native bridge self-tests passed. This remains an early preview: real mouse behavior, UI and first-launch permissions still need physical Mac testing. See [VALIDATION.md](VALIDATION.md).
+**Download:** [GestureLite Mac previews](https://github.com/leonha2323/GestureLite-Mac/releases). Choose `GestureLite-Mac-0.1.0-universal-preview.zip` under Assets. It contains GestureLite.app for Apple Silicon and Intel. Both native Mac CI builds, 15 Rust tests per host, signature checks and native bridge self-tests passed. This remains an early preview: real mouse behavior, UI and first-launch permissions still need physical Mac testing. See [VALIDATION.md](VALIDATION.md).
 
 ## Implemented in source
 
@@ -13,8 +13,8 @@ A native menu-bar gesture utility for macOS 13 or later. This is a **separate im
 - Mac shortcuts using CMD, CTRL, OPT/ALT and SHIFT. Output uses physical Mac virtual-key positions; start testing with a US keyboard layout.
 - Exact filtering of full and zero-extended lower-DWORD own-event markers. No unbounded action queue, delayed clicks, repeat timer or automatic hook repair.
 - Shortcut output pre-creates a complete target-key down/up pair with modifier flags, without synthetic modifier key-downs. Input posting has no macOS delivery acknowledgement; actual target behavior must be tested.
-- Per-user JSON at `~/Library/Application Support/GestureLite/config.json`; atomic saves, backups, invalid-draft validation and external-edit conflict checks. Operational errors only in `gesturelite.log`; no typing logs, telemetry or pointer-history logs.
-- Starts **disabled every launch**, even if JSON contains a previous enabled state. Enable explicitly after applying settings and permissions. No launch-at-login feature yet.
+- Per-user JSON at `~/Library/Application Support/GestureLite/config.json`; atomic saves, backups, invalid-draft validation and external-edit conflict checks. **Export** saves the last applied mappings. **Restore** validates and previews a backup before Save and Apply. **Revert Edits** discards edits since the last apply. Use Mac JSON backups. Operational errors only in `gesturelite.log`; no typing logs, telemetry or pointer-history logs.
+- Starts paused by default. After granting permissions, optionally turn on **Remember enabled or paused state when GestureLite opens**. The remembered state is a local preference, independent of exported or restored JSON. Use **Open at Login** in Settings to register the app with macOS. After the first launch, GestureLite opens quietly in the menu bar. Use **Remove Login Item** to undo registration.
 - Fail closed if macOS disables the event tap or the session sleeps/deactivates. It does not silently resume an old hold. Release triggers before enabling again.
 
 Use one trigger at a time in this first preview. If simultaneous holds cross thresholds on one motion event, at most the first configured action is dispatched; the other recognized holds are consumed to avoid delayed or burst actions. This is a known preview limitation, not a promise of Windows behavior parity.
@@ -65,7 +65,7 @@ Control+Left/Right/Up/Down use the Mac's configured Mission Control shortcuts; u
 
 ## Uninstall
 
-Quit GestureLite from its menu bar, remove the app, and remove its per-app Privacy & Security permissions if desired. Settings and logs remain in `~/Library/Application Support/GestureLite`; remove that folder manually only if you want to erase them. There is no background service, launch agent, driver, paid certificate or system-wide security change to undo.
+Remove its login item if enabled, quit GestureLite from its menu bar, remove the app, and remove its per-app Privacy & Security permissions if desired. Settings and logs remain in `~/Library/Application Support/GestureLite`; remove that folder manually only if you want to erase them. There is no background service, launch agent, driver, paid certificate or system-wide security change to undo.
 
 ## Developer checks on Windows/Linux
 

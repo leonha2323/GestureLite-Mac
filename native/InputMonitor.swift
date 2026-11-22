@@ -12,6 +12,15 @@ func shortcutFlags(code: CGKeyCode, modifiers: UInt64) -> CGEventFlags {
     return flags
 }
 
+func shortcutEvents(source: CGEventSource?, code: CGKeyCode, modifiers: UInt64) -> (CGEvent, CGEvent)? {
+    guard let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true),
+          let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { return nil }
+    let flags = shortcutFlags(code: code, modifiers: modifiers)
+    down.flags = flags
+    up.flags = flags
+    return (down, up)
+}
+
 final class InputMonitor {
     unowned let model: AppModel
     private var port: CFMachPort?
@@ -82,10 +91,16 @@ final class InputMonitor {
         }
         let point = event.location
         let result = gl_process(model.engine, kind, code, point.x, point.y)
-        if result.kind != 0 && !send(result, point: point, releasedKey: kind == 5 ? code : nil) {
-            // Never do filesystem work inside the event-tap callback.
-            model.inputFailed("could not prepare or submit input; nothing will be retried")
-            DispatchQueue.main.async { [weak self] in self?.model.logFailure("Input generation failed; gestures disabled") }
+        if result.kind != 0 {
+            if !send(result, point: point, releasedKey: kind == 5 ? code : nil) {
+                // Never do filesystem work inside the event-tap callback.
+                model.inputFailed("could not prepare or submit input; nothing will be retried")
+                DispatchQueue.main.async { [weak self] in self?.model.logFailure("Input generation failed; gestures disabled") }
+            } else if kind == 3 {
+                DispatchQueue.main.async { [weak self] in
+                    self?.model.lastAction = "Swipe recognized. Check that the mapped shortcut works on this Mac."
+                }
+            }
         }
         return result.suppress != 0 ? nil : Unmanaged.passUnretained(event)
     }
@@ -101,26 +116,22 @@ final class InputMonitor {
             d.setIntegerValueField(.mouseEventButtonNumber, value: Int64(result.code))
             u.setIntegerValueField(.mouseEventButtonNumber, value: Int64(result.code))
             down = d; up = u
-        } else if result.kind == 1 || result.kind == 3 {
+        } else if result.kind == 1 {
+            guard let code = CGKeyCode(exactly: result.code) else { return false }
+            if releasedKey != result.code && CGEventSource.keyState(.combinedSessionState, key: code) { return true }
+            guard let pair = shortcutEvents(source: shortcutSource, code: code, modifiers: result.flags) else { return false }
+            down = pair.0; up = pair.1
+        } else if result.kind == 3 {
             guard result.code <= UInt32(UInt16.max) else { return false }
             let code = CGKeyCode(result.code)
-            // Preserve real held keys: do not send a key-up for a physical target.
-            // A trigger's own key-up can arrive before the async state catches up.
-            // Replay of that released key is intentional, unlike another held target.
-            if result.kind == 1 && releasedKey != result.code && CGEventSource.keyState(.combinedSessionState, key: code) { return true }
-            let source = result.kind == 1 ? shortcutSource : eventSource
-            guard let d = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true),
-                  let u = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { return false }
+            guard let d = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: true),
+                  let u = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: false) else { return false }
             down = d; up = u
         } else { return false }
-        // Attach modifiers to the complete pair; never inject modifier key-downs.
-        // This cannot leave a synthetic Command/Ctrl key held between actions.
-        // A configured shortcut must match exactly, even while a trigger or modifier
-        // is physically held. Replayed taps still inherit the live modifiers.
-        let modifiers = result.kind == 1
-            ? shortcutFlags(code: CGKeyCode(result.code), modifiers: result.flags)
-            : CGEventSource.flagsState(.combinedSessionState)
-        down.flags = modifiers; up.flags = modifiers
+        if result.kind != 1 {
+            let modifiers = CGEventSource.flagsState(.combinedSessionState)
+            down.flags = modifiers; up.flags = modifiers
+        }
         down.setIntegerValueField(.eventSourceUserData, value: gl_marker())
         up.setIntegerValueField(.eventSourceUserData, value: gl_marker())
         // Both events exist before either is posted. CGEvent.post has no delivery

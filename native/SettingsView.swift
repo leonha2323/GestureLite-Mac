@@ -1,9 +1,10 @@
 import SwiftUI
+import ServiceManagement
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @State private var selection = 0
-    private let triggers = (3...8).map { "Mouse\($0)" } + (13...20).map { "F\($0)" }
+    private let triggers = (3...32).map { "Mouse\($0)" } + (13...20).map { "F\($0)" }
     private let presets = ["Copy": "CMD+C", "Paste": "CMD+V", "Save": "CMD+S", "Undo": "CMD+Z",
                            "Previous Space (Control–Left)": "CTRL+LEFT", "Next Space (Control–Right)": "CTRL+RIGHT",
                            "Command–Left": "CMD+LEFT", "Command–Right": "CMD+RIGHT", "Mission Control": "CTRL+UP"]
@@ -43,7 +44,7 @@ struct SettingsView: View {
             HStack {
                 Text("Distance")
                 TextField("Points", value: $model.draft.distance, format: .number).frame(width: 75)
-                Text("screen points (not physical pixels)").foregroundColor(.secondary)
+                Text("screen points").foregroundColor(.secondary)
             }
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading) {
@@ -61,7 +62,7 @@ struct SettingsView: View {
                                 model.draft.bindings.append(.init(trigger: name, tapPassthrough: true))
                                 selection = model.draft.bindings.count - 1
                             }
-                        }.disabled(model.draft.bindings.count >= triggers.count)
+                        }.disabled(model.draft.bindings.count >= 32)
                         Button("Remove") {
                             if model.draft.bindings.indices.contains(selection) {
                                 model.draft.bindings.remove(at: selection)
@@ -92,8 +93,32 @@ struct SettingsView: View {
                 .font(.caption).foregroundColor(.secondary)
             Text("For Spaces, use the shortcut set on this Mac under Keyboard → Keyboard Shortcuts → Mission Control. Save and Apply before testing.")
                 .font(.caption).foregroundColor(.secondary)
+            Text("If a swipe shows no result below, try a shorter distance (for example, 80 points) and check the trigger assignment.")
+                .font(.caption).foregroundColor(.secondary)
+            if !model.lastAction.isEmpty {
+                Text(model.lastAction).font(.caption).foregroundColor(.secondary)
+            }
             Text(model.status).font(.callout).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Button("Export…") { model.exportSettings() }
+                Button("Restore…") {
+                    model.restoreSettings()
+                    if !model.draft.bindings.indices.contains(selection) { selection = 0 }
+                }
+                Button("Revert Edits") {
+                    model.revertEdits()
+                    if !model.draft.bindings.indices.contains(selection) { selection = 0 }
+                }
+                Spacer()
+                Button(model.loginStatus == .enabled || model.loginStatus == .requiresApproval
+                       ? "Remove Login Item" : "Open at Login") { model.changeLoginItem() }
+            }
+            if model.loginStatus == .requiresApproval {
+                Text("Login item needs approval in System Settings → General → Login Items.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+            Toggle("Remember enabled or paused state when GestureLite opens", isOn: $model.resumeAtLaunch)
             HStack {
                 Button("Open Configuration") { model.openConfiguration() }
                 Spacer()

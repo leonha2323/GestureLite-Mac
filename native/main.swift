@@ -31,10 +31,26 @@ if CommandLine.arguments.contains("--self-test") {
         _ = gl_process(handle, 1, 4, 0, 0)
         let command = gl_process(handle, 3, 0, 360, 0)
         guard command.kind == 1, command.code == 124,
-              shortcutFlags(code: CGKeyCode(command.code), modifiers: command.flags) == [.maskCommand, .maskNumericPad],
+              let (down, up) = shortcutEvents(source: CGEventSource(stateID: .privateState),
+                                              code: CGKeyCode(command.code), modifiers: command.flags),
+              down.type == .keyDown, up.type == .keyUp,
+              down.getIntegerValueField(.keyboardEventKeycode) == 124,
+              up.getIntegerValueField(.keyboardEventKeycode) == 124,
+              down.flags == [.maskCommand, .maskNumericPad], up.flags == down.flags,
               shortcutFlags(code: 8, modifiers: command.flags) == .maskCommand else {
             throw ConfigurationError.message("Command arrow event flags are incorrect")
         }
+        var backup = Data([0xef, 0xbb, 0xbf])
+        backup.append(contentsOf: commandJSON.utf8)
+        let restored = try AppModel.validatedBackup(backup)
+        guard !restored.enabled, restored.bindings[1].right == "CMD+RIGHT" else {
+            throw ConfigurationError.message("Backup did not preserve mappings with input disabled")
+        }
+        config.bindings[1].right = "INVALID-SHORTCUT"
+        do {
+            _ = try AppModel.validatedBackup(GestureConfiguration.encode(config))
+            throw ConfigurationError.message("Invalid backup was accepted")
+        } catch ConfigurationError.message(let problem) where problem.contains("Unknown target key") {}
         print("Native Swift/C/Rust bridge self-test passed; no input events sent.")
     } catch { fputs("Native self-test failed: \(error.localizedDescription)\n", stderr); exit(1) }
     exit(0)
@@ -69,7 +85,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
         model.onRunningChanged = { [weak self] in self?.updateMenu() }
         updateMenu()
-        showSettings()
+        model.resumeIfRequested()
+        if !UserDefaults.standard.bool(forKey: "hasShownSettings") { showSettings() }
     }
     private func updateMenu() {
         enableItem.state = model.running ? .on : .off
@@ -78,6 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleEnabled() { model.setEnabled(!model.running) }
     @objc private func openConfiguration() { model.openConfiguration() }
     @objc func showSettings() {
+        UserDefaults.standard.set(true, forKey: "hasShownSettings")
+        model.refreshLoginStatus()
         if settingsWindow == nil {
             let view = NSHostingView(rootView: SettingsView(model: model))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 710, height: 640),
@@ -93,7 +112,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc private func quit() { NSApp.terminate(nil) }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showSettings(); return true }
-    func applicationWillTerminate(_ notification: Notification) { model.setEnabled(false); model.input.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        model.setEnabled(false, remember: false)
+        model.input.stop()
+    }
 }
 
 let app = NSApplication.shared
