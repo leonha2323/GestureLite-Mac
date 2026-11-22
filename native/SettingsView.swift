@@ -5,7 +5,8 @@ struct SettingsView: View {
     @State private var selection = 0
     private let triggers = (3...8).map { "Mouse\($0)" } + (13...20).map { "F\($0)" }
     private let presets = ["Copy": "CMD+C", "Paste": "CMD+V", "Save": "CMD+S", "Undo": "CMD+Z",
-                           "Previous desktop": "CTRL+LEFT", "Next desktop": "CTRL+RIGHT", "Mission Control": "CTRL+UP"]
+                           "Previous Space (Control–Left)": "CTRL+LEFT", "Next Space (Control–Right)": "CTRL+RIGHT",
+                           "Command–Left": "CMD+LEFT", "Command–Right": "CMD+RIGHT", "Mission Control": "CTRL+UP"]
 
     private func action(_ path: WritableKeyPath<GestureBinding, String?>) -> Binding<String> {
         Binding(get: {
@@ -88,6 +89,8 @@ struct SettingsView: View {
                 }
             }
             Text("Mouse4/5 usually mean Back/Forward, but driver mappings vary. F13–F20 require a real held key-down/up pair. Shortcuts use Mac key positions; non-US layouts need testing.")
+                .font(.caption).foregroundColor(.secondary)
+            Text("For Spaces, use the shortcut set on this Mac under Keyboard → Keyboard Shortcuts → Mission Control. Save and Apply before testing.")
                 .font(.caption).foregroundColor(.secondary)
             Text(model.status).font(.callout).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

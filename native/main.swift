@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import SwiftUI
 import Darwin
 
@@ -21,6 +22,18 @@ if CommandLine.arguments.contains("--self-test") {
               gl_process(handle, 2, 4, 720, 0).kind == 0,
               gl_is_own(gl_marker()) == 1, gl_is_own(0x455f3031) == 1 else {
             throw ConfigurationError.message("Bridge gesture/replay regression")
+        }
+        config.bindings[1].right = "CMD+RIGHT"
+        let commandJSON = String(decoding: try GestureConfiguration.encode(config), as: UTF8.self)
+        guard commandJSON.withCString({ gl_configure(handle, $0) }) == 1 else {
+            throw ConfigurationError.message("Command arrow configuration failed")
+        }
+        _ = gl_process(handle, 1, 4, 0, 0)
+        let command = gl_process(handle, 3, 0, 360, 0)
+        guard command.kind == 1, command.code == 124,
+              shortcutFlags(code: CGKeyCode(command.code), modifiers: command.flags) == [.maskCommand, .maskNumericPad],
+              shortcutFlags(code: 8, modifiers: command.flags) == .maskCommand else {
+            throw ConfigurationError.message("Command arrow event flags are incorrect")
         }
         print("Native Swift/C/Rust bridge self-test passed; no input events sent.")
     } catch { fputs("Native self-test failed: \(error.localizedDescription)\n", stderr); exit(1) }

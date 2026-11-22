@@ -6,12 +6,19 @@ private let inputCallback: CGEventTapCallBack = { _, type, event, context in
     return Unmanaged<InputMonitor>.fromOpaque(context).takeUnretainedValue().handle(type, event)
 }
 
+func shortcutFlags(code: CGKeyCode, modifiers: UInt64) -> CGEventFlags {
+    var flags = CGEventFlags(rawValue: modifiers)
+    if (123...126).contains(code) { flags.insert(.maskNumericPad) }
+    return flags
+}
+
 final class InputMonitor {
     unowned let model: AppModel
     private var port: CFMachPort?
     private var source: CFRunLoopSource?
     private var observers: [NSObjectProtocol] = []
     private let eventSource = CGEventSource(stateID: .combinedSessionState)
+    private let shortcutSource = CGEventSource(stateID: .privateState)
 
     init(model: AppModel) {
         self.model = model
@@ -101,13 +108,18 @@ final class InputMonitor {
             // A trigger's own key-up can arrive before the async state catches up.
             // Replay of that released key is intentional, unlike another held target.
             if result.kind == 1 && releasedKey != result.code && CGEventSource.keyState(.combinedSessionState, key: code) { return true }
-            guard let d = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: true),
-                  let u = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: false) else { return false }
+            let source = result.kind == 1 ? shortcutSource : eventSource
+            guard let d = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true),
+                  let u = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { return false }
             down = d; up = u
         } else { return false }
         // Attach modifiers to the complete pair; never inject modifier key-downs.
         // This cannot leave a synthetic Command/Ctrl key held between actions.
-        let modifiers = CGEventSource.flagsState(.combinedSessionState).union(CGEventFlags(rawValue: result.flags))
+        // A configured shortcut must match exactly, even while a trigger or modifier
+        // is physically held. Replayed taps still inherit the live modifiers.
+        let modifiers = result.kind == 1
+            ? shortcutFlags(code: CGKeyCode(result.code), modifiers: result.flags)
+            : CGEventSource.flagsState(.combinedSessionState)
         down.flags = modifiers; up.flags = modifiers
         down.setIntegerValueField(.eventSourceUserData, value: gl_marker())
         up.setIntegerValueField(.eventSourceUserData, value: gl_marker())
