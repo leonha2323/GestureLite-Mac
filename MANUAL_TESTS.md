@@ -18,3 +18,9 @@ Record hardware, macOS version, CPU architecture, keyboard layout, mouse/driver 
 14. Register Open at Login from Applications, sign out and back in, and verify one quiet menu-bar instance with the chosen enabled or paused preference. Remove the login item and confirm it stays off on the next login. Uninstall and verify per-user settings retention and documented permission cleanup. Ensure no launch agent, system extension, driver, paid certificate, security-policy change or auto-updater exists.
 
 Any unexplained lost input, recursive clicks or stuck keys is a release blocker. Keep gestures disabled until diagnosed. Do not add timing, repeats or hook-recovery heuristics to conceal a failure.
+
+## 0.2 Mac acceptance
+
+- With three Spaces, start on the middle one. First test physical Control-arrow, then the independent Space test buttons, then F19 swipes. Note the exact macOS build, displays and results separately. Ensure typing works normally afterward and a physically held Control remains held until released.
+- Try a short swipe at 80 points, repeat while holding and then release. Only one desktop change should occur. On a separate trigger verify Copy, Paste and the saved tap action.
+- Enable the ring on a spare key. Check all eight directions, empty slots, Esc, center cancellation, repeat, quick release, screen edges, changing apps, pause and sleep. Verify rotate, reset, restore and switching back to saved swipes.

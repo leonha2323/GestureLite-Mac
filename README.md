@@ -6,11 +6,11 @@ For switching desktops, create two desktops in Mission Control. Enable gestures 
 
 For the optional Action Ring, use a different trigger such as F14. Enable Action ring, edit eight shortcuts or presets, and save. Hold and point, release to run. Return to center or use Escape to cancel. Rotate or reset the layout without overwriting regular swipe mappings. Empty slots cancel.
 
-# GestureLite for Mac — independent 0.1.0 preview project
+## Download and requirements
 
 A native menu-bar gesture utility for macOS 13 or later. This is a **separate implementation**, independent of the existing Windows application.
 
-**Download:** [GestureLite Mac previews](https://github.com/leonha2323/GestureLite-Mac/releases). Choose `GestureLite-Mac-0.1.0-universal-preview.zip` under Assets. It contains GestureLite.app for Apple Silicon and Intel. Both native Mac CI builds, 15 Rust tests per host, signature checks and native bridge self-tests passed. This remains an early preview: real mouse behavior, UI and first-launch permissions still need physical Mac testing. See [VALIDATION.md](VALIDATION.md).
+[Download the universal Mac ZIP](https://github.com/leonha2323/GestureLite-Mac/releases/download/v0.2.0-preview.5/GestureLite-Mac-0.2.0-universal-preview.zip). It contains GestureLite.app for Apple Silicon and Intel. Publication requires both native builds, Rust tests, signature checks and native bridge self-tests. This remains an early preview: real mouse behavior, UI and first-launch permissions still need physical Mac testing. See [VALIDATION.md](VALIDATION.md).
 
 ## Implemented in source
 
@@ -38,8 +38,8 @@ bash scripts/build.sh
 The script runs Rust formatting, Clippy and tests, builds the engine and Swift interface separately for Apple Silicon and Intel, combines a universal executable, creates a `.app`, applies a **free ad-hoc signature**, verifies it, and runs a native Swift/C/Rust bridge self-test that sends no input events. It checks linked libraries and emits:
 
 ```text
-dist/GestureLite-Mac-0.1.0-universal-preview.zip
-dist/GestureLite-Mac-0.1.0-universal-preview.zip.sha256
+dist/GestureLite-Mac-0.2.0-universal-preview.zip
+dist/GestureLite-Mac-0.2.0-universal-preview.zip.sha256
 dist/signature.txt
 dist/linked-libraries.txt
 dist/native-self-test.txt
@@ -51,9 +51,9 @@ The script retains a uniquely named `build-*/GestureLite.app` folder. A build fa
 
 Use **this folder's contents as the root of a separate repository** (for example, `GestureLite-Mac`), including `.github` and `.gitignore`. The workflow will not run while it is nested inside a Windows repository. Do not upload Windows files or the ignored `verification`, `core/target`, `dist` or `build-*` folders.
 
-The supplied workflow builds on standard `macos-15` and `macos-15-intel` runners, runs the native bridge self-test and uploads temporary build artifacts. Build jobs have read-only repository permissions; a separate release job has contents-write permission and publishes a clearly labelled GitHub prerelease only after both Mac build jobs pass on main. Pull requests only build/test; they cannot publish. It does not sign with a paid identity or notarize. No Apple secrets are needed. Standard hosted runner execution in public repositories is currently free; private-repository allowances and artifact/storage limits depend on your GitHub plan. [GitHub billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+The supplied workflow builds on standard `macos-26` and `macos-15-intel` runners, runs the native bridge self-test and uploads temporary build artifacts. Build jobs have read-only repository permissions; a separate release job has contents-write permission and publishes a clearly labelled GitHub prerelease only after both Mac build jobs pass on main. Pull requests only build/test; they cannot publish. It does not sign with a paid identity or notarize. No Apple secrets are needed. Standard hosted runner execution in public repositories is currently free; private-repository allowances and artifact/storage limits depend on your GitHub plan. [GitHub billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
 
-The separate public repository is [GestureLite-Mac](https://github.com/Leon2323232323232323232323/GestureLite-Mac). The initial source ZIP and checksum were uploaded through the owner's browser; the workflow imported its reviewed files once. Future builds use the browsable source tree directly. The root bootstrap ZIP is an initial snapshot; use the source at the release tag for the exact released version.
+The separate public repository is [GestureLite-Mac](https://github.com/leonha2323/GestureLite-Mac). The initial source ZIP and checksum were uploaded through the owner's browser; the workflow imported its reviewed files once. Future builds use the browsable source tree directly. The root bootstrap ZIP is an initial snapshot; use the source at the release tag for the exact released version.
 
 Before calling this stable, complete [MANUAL_TESTS.md](MANUAL_TESTS.md). No open-source license has been selected; source visibility and free downloads do not automatically grant an open-source license. Dependency notices are included in the app.
 
@@ -69,7 +69,7 @@ To install the preview:
 
 Ad-hoc signing supplies basic code integrity, not a verified developer identity or Apple malware notarization. Updates may require approval/permissions again. This workflow must be tested on the supported macOS versions before promising an easy installation experience.
 
-Control+Left/Right/Up/Down use the Mac's configured Mission Control shortcuts; users may need to enable/change those shortcuts. Nothing can switch beyond the first/last existing desktop. An animation for an already-posted shortcut can finish after release. No private Spaces API or trackpad gesture emulation is used.
+Control-arrow presets send fixed shortcuts. Match the shortcut configured under Mission Control on this Mac. Nothing can switch beyond the first/last existing desktop. An animation for an already-posted shortcut can finish after release. No private Spaces API or trackpad gesture emulation is used.
 
 ## Uninstall
 
