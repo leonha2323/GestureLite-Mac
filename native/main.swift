@@ -36,9 +36,29 @@ if CommandLine.arguments.contains("--self-test") {
               down.type == .keyDown, up.type == .keyUp,
               down.getIntegerValueField(.keyboardEventKeycode) == 124,
               up.getIntegerValueField(.keyboardEventKeycode) == 124,
-              down.flags == [.maskCommand, .maskNumericPad], up.flags == down.flags,
+              down.flags == [.maskCommand, .maskNumericPad, .maskSecondaryFn], up.flags == down.flags,
               shortcutFlags(code: 8, modifiers: command.flags) == .maskCommand else {
             throw ConfigurationError.message("Command arrow event flags are incorrect")
+        }
+        for code: CGKeyCode in [123,124] {
+            guard let keys = spaceEvents(source:nil,code:code,held:false),
+                  keys.map({ $0.type }) == [.flagsChanged,.keyDown,.keyUp,.flagsChanged],
+                  keys[1].flags == [.maskControl,.maskNumericPad,.maskSecondaryFn],
+                  keys[3].flags.isEmpty, spaceEvents(source:nil,code:code,held:true)?.count == 2 else {
+                throw ConfigurationError.message("Spaces event sequence failed")
+            }
+        }
+        var wheel = ActionRing()
+        wheel.rotate(right:true); wheel.rotate(right:false)
+        config.bindings.append(.init(trigger:"F19",tapPassthrough:false,ring:wheel))
+        try AppModel.configure(config,on:handle)
+        guard gl_process(handle,4,80,0,0).kind == 4,
+              gl_process(handle,3,0,500,0).kind == 0,
+              gl_process(handle,5,80,500,0).kind == 5,
+              gl_slot(handle,2,6).code == 8,
+              ringIndex(.zero,center:.zero,start:.zero) == nil,
+              ringIndex(CGPoint(x:120,y:0),center:.zero,start:.zero) == 2 else {
+            throw ConfigurationError.message("Ring bridge regression")
         }
         var backup = Data([0xef, 0xbb, 0xbf])
         backup.append(contentsOf: commandJSON.utf8)

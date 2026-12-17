@@ -9,3 +9,4 @@ GlOutcome gl_process(GlEngine *engine, uint32_t event, uint32_t code, double x, 
 void gl_disable(GlEngine *engine);
 uint32_t gl_is_own(int64_t marker);
 int64_t gl_marker(void);
+GlOutcome gl_slot(const GlEngine *engine, uint32_t index, uint32_t slot);

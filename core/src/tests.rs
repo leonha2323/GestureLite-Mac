@@ -97,6 +97,7 @@ fn keyboard_repeat_and_release_action() {
     let mut c = config();
     c.enabled = true;
     c.bindings.push(Binding {
+        ring: None,
         trigger: "F13".into(),
         tap_passthrough: false,
         click_action: Some("CMD+C".into()),
@@ -227,6 +228,7 @@ fn keyboard_passthrough_is_a_single_release_result() {
     let mut c = config();
     c.enabled = true;
     c.bindings.push(Binding {
+        ring: None,
         trigger: "F20".into(),
         tap_passthrough: true,
         click_action: None,
@@ -262,4 +264,45 @@ fn simultaneous_holds_never_create_a_delayed_burst() {
     assert_eq!(e.process(2, 4, -720., 0.).kind, 0);
     e.process(1, 4, 0., 0.);
     assert_eq!(e.process(3, 0, 360., 0.).code, 124);
+}
+#[test]
+fn f19_spaces_and_ring_are_mutually_exclusive() {
+    let mut e = Engine::default();
+    let mut c = config();
+    c.enabled = true;
+    c.bindings[1].trigger = "F19".into();
+    e.configure(c.clone()).unwrap();
+    for (x, key) in [(-361., 123), (361., 124)] {
+        assert_eq!(e.process(4, 80, 0., 0.).suppress, 1);
+        assert_eq!(
+            e.process(3, 0, x, 0.),
+            Outcome {
+                kind: 1,
+                code: key,
+                flags: 1 << 18,
+                suppress: 0
+            }
+        );
+        assert_eq!(e.process(3, 0, -x, 0.).kind, 0);
+        assert_eq!(e.process(5, 80, x, 0.).kind, 0);
+    }
+    c.bindings[1].ring = Some(Ring {
+        enabled: true,
+        slots: std::array::from_fn(|i| (i == 2).then(|| "CMD+C".into())),
+    });
+    e.configure(c.clone()).unwrap();
+    assert_eq!(e.process(4, 80, 0., 0.).kind, 4);
+    assert_eq!(e.process(4, 80, 0., 0.).kind, 0);
+    assert_eq!(e.process(3, 0, 500., 0.).kind, 0);
+    assert_eq!(e.process(5, 80, 500., 0.).kind, 5);
+    assert_eq!(e.process(5, 80, 500., 0.).kind, 0);
+    unsafe {
+        assert_eq!(gl_slot(&e, 1, 2).code, 8);
+        assert_eq!(gl_slot(&e, 1, 8).kind, 0);
+        assert_eq!(gl_slot(&e, 1, 0).kind, 0);
+        e.process(4, 80, 0., 0.);
+        e.disable();
+        assert_eq!(gl_slot(&e, 1, 2).kind, 0);
+        assert_eq!(e.process(5, 80, 0., 0.).kind, 0);
+    }
 }

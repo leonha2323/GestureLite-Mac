@@ -1,3 +1,11 @@
+# GestureLite Mac 0.2 preview
+
+Quit the previous copy before replacing GestureLite.app in Applications. Back up existing settings with Export first. This is an ad-hoc signed preview. Review Accessibility and Input Monitoring after replacing the app. Keep global protections enabled.
+
+For switching desktops, create two desktops in Mission Control. Enable gestures and try Test Space right from the left desktop. These controls test the default Control-arrow combination independently of the mouse. Check Keyboard → Keyboard Shortcuts → Mission Control if your Mac uses different shortcuts. Assign F19 to the mouse as a held key, set Left and Right to the matching shortcuts, leave Action ring off on F19 and choose Save and Apply. Try 80 points for shorter swipes. The app cannot guarantee the system accepted a posted event.
+
+For the optional Action Ring, use a different trigger such as F14. Enable Action ring, edit eight shortcuts or presets, and save. Hold and point, release to run. Return to center or use Escape to cancel. Rotate or reset the layout without overwriting regular swipe mappings. Empty slots cancel.
+
 # GestureLite for Mac — independent 0.1.0 preview project
 
 A native menu-bar gesture utility for macOS 13 or later. This is a **separate implementation**, independent of the existing Windows application.

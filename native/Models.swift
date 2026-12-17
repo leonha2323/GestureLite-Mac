@@ -12,6 +12,7 @@ struct GestureBinding: Codable, Identifiable {
     var right: String? = nil
     var up: String? = nil
     var down: String? = nil
+    var ring: ActionRing? = nil
     var id: String { trigger }
 }
 struct GestureConfiguration: Codable {
@@ -56,7 +57,7 @@ final class AppModel: ObservableObject {
     var input: InputMonitor!
     var onRunningChanged: (() -> Void)?
     private var originalData: Data?
-    private var active = GestureConfiguration()
+    private(set) var active = GestureConfiguration()
     private var hasAppliedConfiguration = false
 
     init() {
@@ -70,7 +71,9 @@ final class AppModel: ObservableObject {
             if FileManager.default.fileExists(atPath: file.path) {
                 let data = try Data(contentsOf: file)
                 originalData = data
-                draft = try GestureConfiguration.decode(data)
+                let loaded = try GestureConfiguration.decode(data)
+                guard loaded.bindings.allSatisfy({ ($0.ring?.slots.count ?? 8) == 8 }) else { throw ConfigurationError.message("Each ring needs eight slots.") }
+                draft = loaded
             } else {
                 let data = try GestureConfiguration.encode(draft)
                 try data.write(to: file, options: .atomic)
@@ -92,6 +95,7 @@ final class AppModel: ObservableObject {
 
     static func configure(_ config: GestureConfiguration, on handle: OpaquePointer) throws {
         let data = try GestureConfiguration.encode(config)
+        guard data.count <= 65536 else { throw ConfigurationError.message("Settings exceed 64 KiB.") }
         guard let json = String(data: data, encoding: .utf8) else { throw ConfigurationError.message("Invalid UTF-8") }
         let ok = json.withCString { gl_configure(handle, $0) }
         if ok == 0 {
@@ -176,6 +180,7 @@ final class AppModel: ObservableObject {
             try current.write(to: backup, options: .withoutOverwriting)
             try data.write(to: file, options: .atomic)
             originalData = data
+            input.cancelRing()
             try Self.configure(candidate, on: engine)
             active = candidate
             draft = candidate
@@ -190,6 +195,7 @@ final class AppModel: ObservableObject {
     }
     func setEnabled(_ enabled: Bool, remember: Bool = true) {
         lastAction = ""
+        input.cancelRing()
         if !enabled {
             if remember { UserDefaults.standard.set(false, forKey: "lastRequestedEnabled") }
             gl_disable(engine)
@@ -225,6 +231,7 @@ final class AppModel: ObservableObject {
         onRunningChanged?()
     }
     func inputFailed(_ reason: String) {
+        input.cancelRing()
         gl_disable(engine)
         running = false
         draft.enabled = false

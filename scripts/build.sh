@@ -26,7 +26,7 @@ for ARCH in arm64 x86_64; do
   rustup target add "$TARGET"
   cargo build --manifest-path core/Cargo.toml --target "$TARGET" --release --locked
   xcrun swiftc -swift-version 5 -O -target "$ARCH-apple-macos13.0" -sdk "$SDK" \
-    -import-objc-header native/Core.h native/Models.swift native/InputMonitor.swift native/SettingsView.swift native/main.swift \
+    -import-objc-header native/Core.h native/Models.swift native/ActionRing.swift native/InputMonitor.swift native/SettingsView.swift native/main.swift \
     -L "$CARGO_TARGET_DIR/$TARGET/release" -lgesturelite_mac_core \
     -framework AppKit -framework SwiftUI -framework ApplicationServices -framework CoreGraphics \
     -lresolv -liconv -o "$WORK/GestureLite-$ARCH"

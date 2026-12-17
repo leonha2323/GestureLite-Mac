@@ -22,6 +22,7 @@ pub struct Config {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Binding {
+    pub ring: Option<Ring>,
     pub trigger: String,
     pub tap_passthrough: bool,
     pub click_action: Option<String>,
@@ -29,6 +30,12 @@ pub struct Binding {
     pub right: Option<String>,
     pub up: Option<String>,
     pub down: Option<String>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ring {
+    pub enabled: bool,
+    pub slots: [Option<String>; 8],
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Trigger {
@@ -179,6 +186,7 @@ enum Hold {
     Idle,
     Armed(f64, f64),
     Consumed,
+    Ring,
 }
 struct CompiledBinding {
     trigger: Trigger,
@@ -186,6 +194,7 @@ struct CompiledBinding {
     click: Option<Chord>,
     actions: [Option<Chord>; 4],
     hold: Hold,
+    ring: Option<Box<[Option<Chord>; 8]>>,
 }
 
 #[repr(C)]
@@ -248,7 +257,19 @@ impl Engine {
                 return Err(format!("Duplicate trigger: {}", binding.trigger));
             }
             let parse = |text: Option<String>| text.as_deref().map(parse_chord).transpose();
+            let mut ring = None;
+            if let Some(r) = binding.ring {
+                let mut slots = [None; 8];
+                for (i, value) in r.slots.into_iter().enumerate() {
+                    slots[i] = parse(value)
+                        .map_err(|e| format!("{} ring slot {}: {e}", binding.trigger, i + 1))?;
+                }
+                if r.enabled {
+                    ring = Some(Box::new(slots));
+                }
+            }
             compiled.push(CompiledBinding {
+                ring,
                 trigger,
                 passthrough: binding.tap_passthrough,
                 click: parse(binding.click_action)?,
@@ -331,7 +352,12 @@ impl Engine {
                 ..Outcome::default()
             };
         }
-        let Some(b) = self.bindings.iter_mut().find(|b| b.trigger == trigger) else {
+        let Some((index, b)) = self
+            .bindings
+            .iter_mut()
+            .enumerate()
+            .find(|(_, b)| b.trigger == trigger)
+        else {
             return Outcome::default();
         };
         if down {
@@ -339,6 +365,15 @@ impl Engine {
                 return Outcome::default();
             }
             if matches!(b.hold, Hold::Idle) {
+                if b.ring.is_some() {
+                    b.hold = Hold::Ring;
+                    return Outcome {
+                        suppress: 1,
+                        kind: 4,
+                        code: index as u32,
+                        flags: 0,
+                    };
+                }
                 b.hold = Hold::Armed(x, y);
             }
             Outcome {
@@ -349,6 +384,14 @@ impl Engine {
             let hold = std::mem::take(&mut b.hold);
             if matches!(hold, Hold::Idle) {
                 return Outcome::default();
+            }
+            if matches!(hold, Hold::Ring) {
+                return Outcome {
+                    suppress: 1,
+                    kind: 5,
+                    code: index as u32,
+                    flags: 0,
+                };
             }
             if matches!(hold, Hold::Armed(..)) {
                 if let Some(c) = b.click {
@@ -453,6 +496,20 @@ pub extern "C" fn gl_is_own(marker: i64) -> u32 {
 #[no_mangle]
 pub extern "C" fn gl_marker() -> i64 {
     MARKER
+}
+
+/// # Safety
+/// Use the configured engine on its owning run loop.
+#[no_mangle]
+pub unsafe extern "C" fn gl_slot(engine: *const Engine, index: u32, slot: u32) -> Outcome {
+    unsafe { engine.as_ref() }
+        .filter(|e| e.enabled)
+        .and_then(|e| e.bindings.get(index as usize))
+        .and_then(|b| b.ring.as_ref())
+        .and_then(|r| r.get(slot as usize))
+        .copied()
+        .flatten()
+        .map_or_else(Outcome::default, |c| Outcome::chord(c, true))
 }
 
 #[cfg(test)]
